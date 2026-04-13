@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="es">
+	<head>
+		<meta charset="UTF-8">
+		<title>Bot Architect - Dashboard</title>
+		<link rel="stylesheet" href="/style.css">
+		<style>
+			/* Estilos específicos para el dashboard */
+			.thumb-cell {
+				width: 60px;
+				text-align: center;
+				padding: 5px;
+			}
+			.thumb-cell img {
+				width: 50px;
+				height: 50px;
+				object-fit: cover;
+				border: 2px solid #ccc;
+				border-radius: 4px;
+				transition: border-color 0.2s;
+				background: #f9f9f9;
+			}
+			.thumb-cell img:hover {
+				border-color: #000;
+			}
+			.btn-action {
+				padding: 2px 6px;
+				font-size: 12px;
+				margin-left: 5px;
+			}
+			.btn-edit-flow {
+				background: #e0e0e0;
+				border-color: #999;
+				text-decoration: none;
+				color: #333;
+				padding: 4px 8px;
+				border-radius: 3px;
+			}
+			.btn-edit-flow:hover {
+				background: #d0d0d0;
+			}
+			.btn-del-img {
+				color: red;
+				border: 1px solid red;
+				background: #fff;
+				border-radius: 50%;
+				width: 24px;
+				height: 24px;
+				line-height: 22px;
+				text-align: center;
+				cursor: pointer;
+				font-weight: bold;
+				padding: 0;
+			}
+			.btn-del-img:hover {
+				background: #ffe0e0;
+			}
+			/* Estilos para la tabla */
+			.data-table {
+				width: 100%;
+				border-collapse: collapse;
+				margin-top: 10px;
+			}
+			.data-table th, .data-table td {
+				border: 1px solid #ccc;
+				padding: 8px;
+				text-align: left;
+			}
+			.data-table th {
+				background: #f5f5f5;
+				font-weight: bold;
+			}
+		</style>
+	</head>
+	<body>
+		<div class="container">
+			<h1>BOT ARCHITECT v2.0</h1>
+
+			<!-- PANEL: Configuracion Global -->
+			<section class="panel">
+				<h2>CONFIGURACION GLOBAL</h2>
+				<table class="data-table">
+					<thead>
+						<tr>
+							<th>Parametro</th>
+							<th>Valor Actual</th>
+							<th>Accion</th>
+						</tr>
+					</thead>
+					<tbody id="config-body">
+						<!-- Se llena dinamicamente -->
+					</tbody>
+				</table>
+				<button onclick="saveAllConfig()" class="btn-primary">Guardar Todo</button>
+			</section>
+
+			<!-- PANEL: Gestion de Estados -->
+			<section class="panel">
+				<h2>ESTADOS DE LA MAQUINA</h2>
+				<div class="form-row">
+					<input type="text" id="new-state-name" placeholder="Nombre estado (ej: COMBATE_001)">
+					<input type="text" id="new-state-desc" placeholder="Descripcion">
+					<button onclick="createState()" class="btn-primary">Crear Estado</button>
+				</div>
+				<table class="data-table">
+					<thead>
+						<tr>
+							<th>ID</th>
+							<th>Nombre</th>
+							<th>Descripcion</th>
+							<th>Acciones</th>
+							<th>Gestion</th>
+						</tr>
+					</thead>
+					<tbody id="states-body">
+						<!-- Se llena dinamicamente -->
+					</tbody>
+				</table>
+			</section>
+
+			<!-- PANEL: Catalogo de Imagenes (Mejorado) -->
+			<section class="panel">
+				<h2>CATALOGO DE IMAGENES</h2>
+				<div class="form-row">
+					<input type="file" id="img-upload" accept="image/png,image/jpeg">
+					<button onclick="uploadImage()" class="btn-primary">Subir Nueva</button>
+				</div>
+				<div id="upload-status" style="margin-top:5px; font-size:12px; color: #666;"></div>
+
+				<!-- Contenedor del Widget de Imágenes (Igual que en Flow Editor) -->
+				<div id="dashboard-image-picker" style="margin-top:15px;"></div>
+			</section>
+			<!-- PANEL: Ayuda -->
+			<section class="panel">
+				<h2>AYUDA RAPIDA</h2>
+				<dl class="help-grid">
+					<dt>LOOKUP</dt>
+					<dd>Buscar imagen en pantalla. Target = nombre archivo.</dd>
+					<dt>CLICK</dt>
+					<dd>Buscar y hacer clic. Target = nombre archivo.</dd>
+					<dt>WAIT</dt>
+					<dd>Pausa temporal. Wait = segundos.</dd>
+					<dt>JUMP_STATE</dt>
+					<dd>Transicionar a otro estado. Next = nombre estado destino.</dd>
+				</dl>
+			</section>
+
+			<footer>
+				<p>Bot Architect v2.0 | SQLite + Python HTTP Server | Uso local exclusivo</p>
+			</footer>
+		</div>
+
+		<script>
+			let configData = {};
+			let imagesList = [];
+			
+			// Renderizar imagenes (MEJORADO: Usa el mismo widget que Flow Editor)
+			function renderImages() {
+				const container = document.getElementById('dashboard-image-picker');
+				if (imagesList.length === 0) {
+					container.innerHTML = '<div style="text-align:center; color:#999; padding:20px; border:1px dashed #ccc;">No hay imágenes cargadas</div>';
+					return;
+				}
+				
+				// Agrupar por tipo (igual que en flow_editor)
+				const grouped = {};
+				imagesList.forEach((img, index) => {
+					const type = img.type || 'custom';
+					if (!grouped[type]) grouped[type] = [];
+					grouped[type].push({ ...img, originalIndex: index });
+					});
+					
+					let html = '<div class="image-grid">';
+					Object.keys(grouped).forEach(type => {
+						html += `<div class="image-group"><strong>${type.toUpperCase()}</strong><br>`;
+						grouped[type].forEach(item => {
+							html += `
+							<div class="img-wrapper" onclick="copyToClipboard('${item.name}')" title="Click para copiar nombre">
+							<div class="img-delete" onclick="event.stopPropagation(); deleteImage('${item.name}')" title="Eliminar">✕</div>
+							<img src="/uploads/${item.name}" alt="${item.name}" onerror="this.style.display='none'">
+							<span class="img-name">${item.name}</span>
+							</div>`;
+							});
+							html += '</div>';
+							});
+							html += '</div>';
+							container.innerHTML = html;
+						}
+						
+						// Nueva función auxiliar: Copiar nombre al portapapeles (útil en dashboard)
+						function copyToClipboard(text) {
+							navigator.clipboard.writeText(text).then(() => {
+								// Feedback visual breve
+								const status = document.getElementById('upload-status');
+								const original = status.textContent;
+								status.textContent = `Copiado: ${text}`;
+								status.style.color = 'green';
+								setTimeout(() => {
+									status.textContent = original;
+									status.style.color = '#666';
+									}, 1500);
+									}).catch(err => {
+										console.error('Error al copiar:', err);
+										});
+									}
+									
+									// Cargar todos los datos al iniciar
+									async function loadAll() {
+										const [statesRes, configRes, imagesRes] = await Promise.all([
+										fetch('/api/states'),
+										fetch('/api/config'),
+										fetch('/api/images')
+										]);
+										const states = await statesRes.json();
+										configData = await configRes.json();
+										imagesList = await imagesRes.json();
+										
+										renderConfig();
+										renderStates(states);
+										renderImages();
+									}
+									
+									// Renderizar configuracion
+									function renderConfig() {
+										const tbody = document.getElementById('config-body');
+										tbody.innerHTML = Object.keys(configData).map(key => `
+										<tr>
+										<td>${key}</td>
+										<td><input type="text" id="cfg-${key}" value="${configData[key]}" style="width:100px;"></td>
+										<td><small>Edite y guarde</small></td>
+										</tr>
+										`).join('');
+									}
+									
+									// Renderizar estados
+									function renderStates(states) {
+										const tbody = document.getElementById('states-body');
+										tbody.innerHTML = states.map(s => `
+										<tr>
+										<td>${s.id}</td>
+										<td><strong>${s.name}</strong></td>
+										<td>${s.desc || '-'}</td>
+										<td><a href="/flow_editor.html?id=${s.id}&name=${encodeURIComponent(s.name)}" class="btn-edit-flow">Editar Flujo</a></td>
+										<td><button onclick="deleteState(${s.id})" class="btn-delete">X</button></td>
+										</tr>
+										`).join('');
+									}
+									
+									// Renderizar imagenes (MEJORADO: Con vista previa real y estilos)
+									function renderImages() {
+										const tbody = document.getElementById('images-body');
+										if (imagesList.length === 0) {
+											tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#999; padding:20px;">No hay imágenes cargadas</td></tr>';
+											return;
+										}
+										
+										tbody.innerHTML = imagesList.map(img => `
+										<tr>
+										<td class="thumb-cell">
+										<img src="/uploads/${img.filename}"
+										alt="${img.filename}"
+										onerror="this.src='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1MCIgaGVpZ2h0PSI1MCI+PHJlY3Qgd2lkdGg9IjUwIiBoZWlnaHQ9IjUwIiBmaWxsPSIjZmZmIi8+PHRleHQgeD0iNTAlIiB5PSI1MCUiIGRvbWluYW50LWJhc2VsaW5lPSJtaWRkbGUiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZpbGw9IiNjY2MiIGZvbnQtc2l6ZT0iMTIiPk5vPC90ZXh0Pjwvc3ZnPg=='"
+										title="${img.filename}">
+										</td>
+										<td style="font-weight:bold;">${img.filename}</td>
+										<td>${img.type || 'custom'}</td>
+										<td style="font-size:11px; color:#666;">${img.uploaded ? img.uploaded.split('T')[0] : '-'}</td>
+										<td style="text-align:center;">
+										<button onclick="deleteImage('${img.filename}')" class="btn-del-img" title="Eliminar imagen">✕</button>
+										</td>
+										</tr>
+										`).join('');
+									}
+									
+									// Crear estado
+									async function createState() {
+										const name = document.getElementById('new-state-name').value;
+										const desc = document.getElementById('new-state-desc').value;
+										if (!name) return alert('Nombre requerido');
+										
+										await fetch('/api/save_state', {
+											method: 'POST',
+											headers: {'Content-Type': 'application/json'},
+											body: JSON.stringify({name, desc})
+											});
+											loadAll();
+										}
+										
+										// Guardar configuracion
+										async function saveAllConfig() {
+											const updates = [];
+											Object.keys(configData).forEach(key => {
+												const val = document.getElementById(`cfg-${key}`).value;
+												if (val !== configData[key]) {
+													updates.push(fetch('/api/update_config', {
+														method: 'POST',
+														headers: {'Content-Type': 'application/json'},
+														body: JSON.stringify({key, value: val})
+														}));
+													}
+													});
+													await Promise.all(updates);
+													alert('Configuracion guardada');
+													loadAll();
+												}
+												
+												// Subir imagen (Directo desde Dashboard)
+												async function uploadImage() {
+													const fileInput = document.getElementById('img-upload');
+													const statusDiv = document.getElementById('upload-status');
+													
+													if (!fileInput.files[0]) {
+														statusDiv.textContent = '⚠ Selecciona un archivo primero';
+														statusDiv.style.color = 'orange';
+														return;
+													}
+													
+													const file = fileInput.files[0];
+													statusDiv.textContent = '⏳ Subiendo...';
+													statusDiv.style.color = 'blue';
+													
+													try {
+														const response = await fetch(`/api/upload/${file.name}`, {
+															method: 'PUT',
+															body: file
+															});
+															
+															if (response.ok) {
+																statusDiv.textContent = '✓ Subida exitosa';
+																statusDiv.style.color = 'green';
+																fileInput.value = '';
+																loadAll(); // Recargar lista
+																} else {
+																	const err = await response.text();
+																	statusDiv.textContent = `✗ Error: ${err}`;
+																	statusDiv.style.color = 'red';
+																}
+																} catch (e) {
+																	statusDiv.textContent = `✗ Error: ${e.message}`;
+																	statusDiv.style.color = 'red';
+																}
+															}
+															
+															// Eliminar imagen
+															async function deleteImage(filename) {
+																if (!confirm(`¿Eliminar "${filename}" del catálogo?`)) return;
+																
+																try {
+																	const response = await fetch(`/api/delete_image/${filename}`, {
+																		method: 'DELETE'
+																		});
+																		
+																		if (response.ok) {
+																			// Recargar lista completa
+																			loadAll();
+																			} else {
+																				alert("Error al eliminar imagen");
+																			}
+																			} catch (e) {
+																				alert(`Error: ${e.message}`);
+																			}
+																			
+																		}
+																		
+																		// Eliminar estado
+																		async function deleteState(id) {
+																			if (!confirm('Eliminar estado y todas sus acciones?')) return;
+																			await fetch(`/api/state/${id}`, {method: 'DELETE'});
+																			loadAll();
+																		}
+																		
+																		// Iniciar
+																		loadAll();
+		</script>
+	</body>
+</html>
