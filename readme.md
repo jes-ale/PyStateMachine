@@ -7,10 +7,11 @@ Maquina de estados para automatizacion de escritorio: busqueda de imagenes, clic
 
 Requisitos: Python 3.8+ (descargar de python.org en Windows, marcar "Add to PATH").
 
+```bash
 python -m venv venv
 venv/bin/pip install pyautogui opencv-python pillow python-dotenv        (Linux/macOS)
 venv\Scripts\pip install pyautogui opencv-python pillow python-dotenv     (Windows)
-
+```
 Arranca siempre el server desde el venv; el engine hereda su interprete.
 
 
@@ -23,13 +24,13 @@ Todo se gestiona desde la GUI: estados, flujos, imagenes, configuracion, DB, mot
 
 ## 3. ARCHIVOS
 
-server.py: API REST multihilo y control del engine.
-engine.py: Motor FSM (captura, localizacion, acciones).
-templates/: GUI (index.html, flow_editor.html, config.html, style.css).
-uploads/: Imagenes de referencia.
-*.db: Persistencia (multiples, seleccionables desde la GUI).
-active_db.txt: Puntero a la DB activa.
-bot_engine.log: Log del motor (auto-rotado a 1 MB).
+- server.py: API REST multihilo y control del engine.
+- engine.py: Motor FSM (captura, localizacion, acciones).
+- templates/: GUI (index.html, flow_editor.html, config.html, style.css).
+- uploads/: Imagenes de referencia.
+- *.db: Persistencia (multiples, seleccionables desde la GUI).
+- active_db.txt: Puntero a la DB activa.
+- bot_engine.log: Log del motor (auto-rotado a 1 MB).
 
 
 ## 4. SEMANTICA DE EJECUCION
@@ -52,20 +53,20 @@ Patron tipico para llenar un campo: TRIPLECLICK (selecciona todo) + TYPE_TEXT (r
 
 ## 5. CONFIGURACION (GUI, hot-reload)
 
-global_confidence: umbral de coincidencia (util: 0.75-0.90).
-start_state: estado inicial (case-sensitive).
-start_delay: segundos antes de arrancar.
-idle_timeout: maximo inactivo antes de detenerse.
-delta_percent: variacion +/- % de cada espera (3-10 humaniza).
-on_fail: stop = detener tras 3 fallos; retry = continuar (farmeo largo).
+- global_confidence: umbral de coincidencia (util: 0.75-0.90).
+- start_state: estado inicial (case-sensitive).
+- start_delay: segundos antes de arrancar.
+- idle_timeout: maximo inactivo antes de detenerse.
+- delta_percent: variacion +/- % de cada espera (3-10 humaniza).
+- on_fail: stop = detener tras 3 fallos; retry = continuar (farmeo largo).
 
 
 ## 6. API (referencia rapida)
 
-GET: /api/states, /api/images, /api/config, /api/dbs, /api/engine/status, /api/log?offset=N, /api/actions/{id}
-POST: /api/save_state, /api/save_actions, /api/update_config, /api/select_db, /api/duplicate_state, /api/rename_state, /api/engine/start|stop
-PUT: /api/upload/{filename}
-DELETE: /api/state/{id}, /api/delete_image/{filename}
+- GET: /api/states, /api/images, /api/config, /api/dbs, /api/engine/status, /api/log?offset=N, /api/actions/{id}
+- POST: /api/save_state, /api/save_actions, /api/update_config, /api/select_db, /api/duplicate_state, /api/rename_state, /api/engine/start|stop
+- PUT: /api/upload/{filename}
+- DELETE: /api/state/{id}, /api/delete_image/{filename}
 
 Log incremental por offset: el dashboard solo recibe los bytes nuevos en cada poll; costo constante en sesiones largas.
 
