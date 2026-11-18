@@ -2,5 +2,3 @@ pyautogui
 opencv-python
 pillow
 python-dotenv
-python3-tk
-python3-dev

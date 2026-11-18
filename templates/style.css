@@ -85,7 +85,7 @@ th {
 }
 
 .input-target, .input-wait, .input-alt, .input-retry, .input-conf {
-    width: 120px;
+    width: 80px;
 }
 
 .img-tag {

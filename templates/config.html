@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Configuracion - Bot Architect</title>
+    <link rel="stylesheet" href="/style.css">
+    <style>
+        .data-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        .data-table th, .data-table td {
+            border: 1px solid #ccc; padding: 8px; text-align: left;
+        }
+        .data-table th { background: #f5f5f5; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header-actions" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+            <h1>CONFIGURACION GLOBAL</h1>
+            <a href="/"><button class="btn-secondary">Volver al Dashboard</button></a>
+        </div>
+
+        <section class="panel">
+            <table class="data-table">
+                <thead>
+                    <tr><th>Parametro</th><th>Valor Actual</th><th>Descripcion</th></tr>
+                </thead>
+                <tbody id="config-body"></tbody>
+            </table>
+            <button onclick="saveAllConfig()" class="btn-primary">Guardar Todo</button>
+        </section>
+    </div>
+
+    <script>
+        let configData = {};
+
+        const CONFIG_HELP = {
+            'global_confidence': 'Umbral de coincidencia de imagen. Define que tan parecida debe ser una region de pantalla a la imagen objetivo para considerarla hallada. Valores bajos (<0.70) generan falsos positivos; altos (>0.95) ignoran coincidencias reales.',
+            'idle_timeout': 'Segundos maximos sin actividad registrada. Si el bot no logra ejecutar ninguna accion en ese lapso, se detiene por seguridad (bloqueos, pantallas inesperadas).',
+            'start_delay': 'Segundos de espera antes de iniciar el motor. Sirve para colocar el juego en primer plano y dejar de interactuar con la maquina.',
+            'delta_percent': 'Incertidumbre +/- % sobre cada tiempo de espera (wait). En cada ejecucion el tiempo real varia aleatoriamente dentro de ese margen. 0 = tiempos exactos; 3-10 = comportamiento humanizado.',
+            'start_state': 'Nombre del estado donde arranca la maquina al iniciar el motor. Debe existir en la tabla states (case-sensitive).',
+            'on_fail': 'Comportamiento al alcanzar el maximo de errores consecutivos de estado. stop = detener el motor por seguridad. retry = reiniciar el estado actual y continuar indefinidamente (farmeo largo nocturno).'
+        };
+
+        async function loadAll() {
+            const res = await fetch('/api/config');
+            configData = await res.json();
+            renderConfig();
+        }
+
+        function renderConfig() {
+            const tbody = document.getElementById('config-body');
+            tbody.innerHTML = Object.keys(configData).map(key => `
+                <tr>
+                    <td>${key}</td>
+                    <td><input type="text" id="cfg-${key}" value="${configData[key]}" style="width:100px;"></td>
+                    <td><small>${CONFIG_HELP[key] || 'Parametro de configuracion global.'}</small></td>
+                </tr>
+            `).join('');
+        }
+
+        async function saveAllConfig() {
+            const updates = [];
+            Object.keys(configData).forEach(key => {
+                const val = document.getElementById(`cfg-${key}`).value;
+                if (val !== configData[key]) {
+                    updates.push(fetch('/api/update_config', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({ key, value: val })
+                    }));
+                }
+            });
+            await Promise.all(updates);
+            alert('Configuracion guardada');
+            loadAll();
+        }
+
+        loadAll();
+    </script>
+</body>
+</html>
