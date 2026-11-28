@@ -17,7 +17,19 @@ from datetime import datetime
 import pyscreeze
 from PIL import ImageGrab
 
+_grab_orig = ImageGrab.grab
+
+def _grab_todas_pantallas(**kwargs):
+    kwargs["all_screens"] = True
+    return _grab_orig(**kwargs)
+
+ImageGrab.grab = _grab_todas_pantallas
+
 def _grab_screenshot(*args, **kwargs):
+    region = kwargs.get("region")
+    if region:
+        left, top, w, h = region
+        return ImageGrab.grab(bbox=(left, top, left + w, top + h))
     return ImageGrab.grab()
 
 pyscreeze.screenshot = _grab_screenshot
